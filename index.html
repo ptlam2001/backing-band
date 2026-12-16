@@ -2187,8 +2187,15 @@ function songPayloadText() {
 function isCocCocBrowser() {
   return /coccoc/i.test(navigator.userAgent || '');
 }
+function isViaBrowser() {
+  const ua = navigator.userAgent || '';
+  return /\bVia\s*\//i.test(ua) || /ViaBrowser/i.test(ua) || /Mark\.Via/i.test(ua);
+}
+function isAndroidDevice() {
+  return /Android/i.test(navigator.userAgent || '');
+}
 function saveViaDownloadOnly() {
-  if (isCocCocBrowser()) return true;
+  if (isCocCocBrowser() || isViaBrowser()) return true;
   try { return localStorage.getItem(SAVE_DOWNLOAD_ONLY) === '1'; } catch (err) { return false; }
 }
 function preferDownloadSave() {
@@ -2216,9 +2223,8 @@ function downloadSongFile(blob, filename) {
     URL.revokeObjectURL(url);
   }, 180000);
 }
-/* Save must start on the Menu click. Coc Coc on some Windows builds exposes
-   showSaveFilePicker but the write fails; the download fallback then has no
-   user gesture and looks like Save does nothing. Coc Coc always uses download. */
+/* Save must start on the Menu click. Coc Coc and Via expose showSaveFilePicker
+   on some builds but write 0 bytes; async fallbacks then lose the user gesture. */
 function exportSong() {
   let jsonText;
   try {
@@ -2234,6 +2240,10 @@ function exportSong() {
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const filename = songFileName();
   if (!canUseSaveFilePicker()) {
+    if (isViaBrowser()) {
+      void shareOrDownloadSong(jsonText, blob, filename);
+      return;
+    }
     downloadSongFile(blob, filename);
     toast(isCocCocBrowser()
       ? 'Saved JSON — check the Downloads folder (Cốc Cốc)'
@@ -2241,6 +2251,23 @@ function exportSong() {
     return;
   }
   void exportSongWithPicker(jsonText, blob, filename);
+}
+async function shareOrDownloadSong(jsonText, blob, filename) {
+  if (isAndroidDevice() && typeof navigator.share === 'function') {
+    try {
+      const file = new File([jsonText], filename, { type: 'application/json' });
+      const payload = { files: [file], title: filename };
+      if (!navigator.canShare || navigator.canShare(payload)) {
+        await navigator.share(payload);
+        toast('Pick Files or Drive to keep the song');
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  downloadSongFile(blob, filename);
+  toast('Saved JSON — check Downloads');
 }
 async function exportSongWithPicker(jsonText, blob, filename) {
   let handle = null;
