@@ -618,6 +618,7 @@ const TYPE_IDS = Object.keys(TYPES);
 const MIX0 = { master: 80, drums: 78, bass: 74, chords: 58 };
 const STORE = 'backing-band.v1';
 const HINT = 'backing-band.hint';
+const SAVE_DOWNLOAD_ONLY = 'backing-band.save-via-download';
 const GROUPS = ['All', 'Vietnam', 'Pop', 'Rock', 'Jazz', 'Latin', 'Country', 'World', 'Practice'];
 
 /* Original patterns. Each step is an 8th note.
@@ -2183,6 +2184,19 @@ function songFileName() {
 function songPayloadText() {
   return JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2);
 }
+function isCocCocBrowser() {
+  return /coccoc/i.test(navigator.userAgent || '');
+}
+function saveViaDownloadOnly() {
+  if (isCocCocBrowser()) return true;
+  try { return localStorage.getItem(SAVE_DOWNLOAD_ONLY) === '1'; } catch (err) { return false; }
+}
+function preferDownloadSave() {
+  try { localStorage.setItem(SAVE_DOWNLOAD_ONLY, '1'); } catch (err) { /* ignore */ }
+}
+function canUseSaveFilePicker() {
+  return typeof window.showSaveFilePicker === 'function' && !saveViaDownloadOnly();
+}
 /* Phone and desktop Save dialogs read the blob when Save is pressed.
    Revoking the object URL early made that Save write nothing.
    showSaveFilePicker also empties the target file as soon as the user confirms;
@@ -2202,7 +2216,10 @@ function downloadSongFile(blob, filename) {
     URL.revokeObjectURL(url);
   }, 180000);
 }
-async function exportSong() {
+/* Save must start on the Menu click. Coc Coc on some Windows builds exposes
+   showSaveFilePicker but the write fails; the download fallback then has no
+   user gesture and looks like Save does nothing. Coc Coc always uses download. */
+function exportSong() {
   let jsonText;
   try {
     jsonText = songPayloadText();
@@ -2216,38 +2233,48 @@ async function exportSong() {
   }
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const filename = songFileName();
-  if (typeof window.showSaveFilePicker === 'function') {
-    let handle = null;
-    try {
-      handle = await window.showSaveFilePicker({
-        suggestedName: filename,
-        types: [{ description: 'JSON song', accept: { 'application/json': ['.json'] } }]
-      });
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-    if (handle) {
-      let writable = null;
-      try {
-        writable = await handle.createWritable();
-        await writable.write(jsonText);
-        await writable.close();
-        writable = null;
-        const saved = await handle.getFile();
-        if (!saved.size || saved.size < 20) throw new Error('empty');
-        toast('Saved JSON');
-        return;
-      } catch (err) {
-        if (writable) {
-          try { await writable.abort(); } catch (abortErr) { /* discard partial swap file */ }
-        }
-        if (err && err.name === 'AbortError') return;
-        toast('Could not write there. Use the download copy instead.');
-      }
-    }
+  if (!canUseSaveFilePicker()) {
+    downloadSongFile(blob, filename);
+    toast(isCocCocBrowser()
+      ? 'Saved JSON — check the Downloads folder (Cốc Cốc)'
+      : 'Saved JSON — check Downloads');
+    return;
   }
-  downloadSongFile(blob, filename);
-  toast('Saved JSON');
+  void exportSongWithPicker(jsonText, blob, filename);
+}
+async function exportSongWithPicker(jsonText, blob, filename) {
+  let handle = null;
+  try {
+    handle = await window.showSaveFilePicker({
+      suggestedName: filename,
+      types: [{ description: 'JSON song', accept: { 'application/json': ['.json'] } }]
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    preferDownloadSave();
+    downloadSongFile(blob, filename);
+    toast('Saved JSON — check Downloads');
+    return;
+  }
+  if (!handle) return;
+  let writable = null;
+  try {
+    writable = await handle.createWritable();
+    await writable.write(jsonText);
+    await writable.close();
+    writable = null;
+    const saved = await handle.getFile();
+    if (!saved.size || saved.size < 20) throw new Error('empty');
+    toast('Saved JSON');
+  } catch (err) {
+    if (writable) {
+      try { await writable.abort(); } catch (abortErr) { /* discard partial swap file */ }
+    }
+    if (err && err.name === 'AbortError') return;
+    preferDownloadSave();
+    downloadSongFile(blob, filename);
+    toast('Folder save failed — file saved to Downloads instead');
+  }
 }
 function cycleRepeat() {
   song.repeat = { page: 'all', all: 'off', off: 'page' }[song.repeat];
@@ -2629,7 +2656,7 @@ function handle(act, el) {
     if (action) action();
     return;
   }
-  if (act === 'export') { exportSong(); return; }
+  if (act === 'export') { closeSheet(); exportSong(); return; }
   if (act === 'import') { $('import-file').click(); return; }
   if (act === 'apply-seq') { applySequence($('seq-input').value); return; }
 }
