@@ -12,3 +12,7 @@ guitar.js
   Acoustic guitar nylon, General MIDI preset 24
   FluidR3_GM via https://github.com/surikov/webaudiofontdata
   FluidR3 by Frank Wen, MIT license
+
+drums.js
+  GM drum kit (kick, snare, closed/open hats, ride, side stick)
+  JC Revive via https://github.com/surikov/webaudiofontdata

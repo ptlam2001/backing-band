@@ -878,13 +878,24 @@ let currentHit = null;
 let followKey = '';
 
 let ctx = null;
-let drumBus, bassBus, chordBus, chordRoom, chordTone, masterGain, tuneGain, noiseBuf;
+let drumBus, drumLow, drumHigh, bassBus, chordBus, chordRoom, chordTone, masterGain, tuneGain, noiseBuf;
 /* Sampled chords: WebAudioFont player plus JC Revive piano and nylon guitar in vendor/.
    The oscillator voices below are the fallback. */
 const PIANO_FONT = '_tone_0000_JCLive_sf2_file';
 const GUITAR_FONT = '_tone_0240_FluidR3_GM_sf2_file';
+const DRUMS = {
+  kick: '_drum_36_12_JCLive_sf2_file',
+  snare: '_drum_38_12_JCLive_sf2_file',
+  hat: '_drum_42_12_JCLive_sf2_file',
+  open: '_drum_46_12_JCLive_sf2_file',
+  ride: '_drum_51_12_JCLive_sf2_file',
+  rim: '_drum_37_12_JCLive_sf2_file'
+};
+const DRUM_PITCH = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, rim: 37 };
+const DRUM_GAIN = { kick: 0.9, snare: 0.82, hat: 0.52, open: 0.5, ride: 0.44, rim: 0.72 };
 let fontPlayer = null;
 let fontsReady = false;
+let drumsReady = false;
 let fontFiles = null;
 let bassState = null;
 let padState = null;
@@ -980,8 +991,9 @@ function startFontLoad() {
     fontFiles = Promise.all([
       loadScript('vendor/WebAudioFontPlayer.js'),
       loadScript('vendor/piano.js'),
-      loadScript('vendor/guitar.js')
-    ]).then(() => !!(window.WebAudioFontPlayer && window[PIANO_FONT] && window[GUITAR_FONT])).catch(() => false);
+      loadScript('vendor/guitar.js'),
+      loadScript('vendor/drums.js')
+    ]).then(() => !!(window.WebAudioFontPlayer && window[PIANO_FONT] && window[GUITAR_FONT] && window[DRUMS.kick])).catch(() => false);
   }
   return fontFiles;
 }
@@ -993,6 +1005,13 @@ function decodeFonts() {
   fontPlayer = new WebAudioFontPlayer();
   fontPlayer.adjustPreset(ctx, piano);
   fontPlayer.adjustPreset(ctx, guitar);
+  if (!drumsReady) {
+    Object.keys(DRUMS).forEach(kind => {
+      const preset = window[DRUMS[kind]];
+      if (preset) fontPlayer.adjustPreset(ctx, preset);
+    });
+    drumsReady = true;
+  }
   fontsReady = true;
   return true;
 }
@@ -1008,7 +1027,7 @@ async function unlock() {
   if (!ctx) {
     ctx = new AudioCtx();
     let slow = 0;
-    if (!fontsReady) slow = setTimeout(() => toast('Loading piano and guitar'), 450);
+    if (!fontsReady) slow = setTimeout(() => toast('Loading sounds'), 450);
     const ready = await Promise.race([
       fonts,
       new Promise(resolve => setTimeout(() => resolve(false), 8000))
@@ -1044,7 +1063,17 @@ function buildGraph() {
   comp.ratio.value = 3;
   comp.attack.value = 0.004;
   comp.release.value = 0.18;
-  drumBus.connect(masterGain);
+  drumHigh = ctx.createBiquadFilter();
+  drumHigh.type = 'highpass';
+  drumHigh.frequency.value = 32;
+  drumHigh.Q.value = 0.7;
+  drumLow = ctx.createBiquadFilter();
+  drumLow.type = 'lowpass';
+  drumLow.frequency.value = 13800;
+  drumLow.Q.value = 0.6;
+  drumBus.connect(drumHigh);
+  drumHigh.connect(drumLow);
+  drumLow.connect(masterGain);
   bassBus.connect(masterGain);
   if (window.WebAudioFontReverberator) {
     chordRoom = new WebAudioFontReverberator(ctx);
@@ -1135,7 +1164,18 @@ function envGain(value, time, attack, dur) {
   gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
   return gain;
 }
+function playDrumSample(kind, time, level, duration) {
+  if (!level) return false;
+  if (!drumsReady && (!fontsReady || !decodeFonts())) return false;
+  const preset = window[DRUMS[kind]];
+  if (!preset || !fontPlayer) return false;
+  const pitch = DRUM_PITCH[kind];
+  const vol = Math.min(1, level * (DRUM_GAIN[kind] || 0.7));
+  const env = fontPlayer.queueWaveTable(ctx, drumBus, preset, time, pitch, duration, vol, null);
+  return !!env;
+}
 function kick(time, level) {
+  if (playDrumSample('kick', time, level, 0.42)) return;
   const osc = ctx.createOscillator();
   const gain = envGain(0.9 * level, time, 0.005, 0.22);
   osc.type = 'sine';
@@ -1148,6 +1188,7 @@ function kick(time, level) {
   track([osc], gain, time);
 }
 function snare(time, level) {
+  if (playDrumSample('snare', time, level, 0.28)) return;
   const noise = ctx.createBufferSource();
   noise.buffer = noiseBuf;
   const filter = ctx.createBiquadFilter();
@@ -1170,6 +1211,9 @@ function snare(time, level) {
   track([body], bodyGain, time);
 }
 function hat(time, level, open) {
+  if (open) {
+    if (playDrumSample('open', time, level, 0.55)) return;
+  } else if (playDrumSample('hat', time, level, 0.09)) return;
   const noise = ctx.createBufferSource();
   noise.buffer = noiseBuf;
   const filter = ctx.createBiquadFilter();
@@ -1183,6 +1227,7 @@ function hat(time, level, open) {
   noise.stop(time + (open ? 0.18 : 0.05));
 }
 function ride(time, level) {
+  if (playDrumSample('ride', time, level, 0.65)) return;
   const noise = ctx.createBufferSource();
   noise.buffer = noiseBuf;
   const filter = ctx.createBiquadFilter();
@@ -1197,6 +1242,7 @@ function ride(time, level) {
   noise.stop(time + 0.2);
 }
 function rim(time, level) {
+  if (playDrumSample('rim', time, level, 0.14)) return;
   const osc = ctx.createOscillator();
   const gain = envGain(0.35 * level, time, 0.002, 0.05);
   osc.type = 'square';
@@ -1212,6 +1258,8 @@ function rim(time, level) {
   track([osc], gain, time);
 }
 function click(time, accent) {
+  const level = accent ? 1 : 0.72;
+  if (playDrumSample('rim', time, level * 0.55, 0.08)) return;
   const osc = ctx.createOscillator();
   const gain = envGain(accent ? 0.28 : 0.16, time, 0.002, 0.035);
   osc.type = 'square';
@@ -1230,7 +1278,7 @@ function level(pattern, step) {
   if (!pattern) return 0;
   const mark = pattern[step % pattern.length];
   if (mark === 'X') return 1;
-  if (mark === 'x' || mark === 'o') return 0.72;
+  if (mark === 'x' || mark === 'o') return 0.78;
   return 0;
 }
 function bassSemi(mark, chord) {
