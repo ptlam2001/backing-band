@@ -580,7 +580,7 @@
   </div>
 </div>
 <div id="toast" role="status"></div>
-<input id="import-file" type="file" accept="application/json,.json" hidden>
+<input id="import-file" type="file" accept="application/json,.json" aria-label="Open JSON" hidden>
 <script>
 /* ============================================================
    Project structure
@@ -2176,15 +2176,54 @@ function newSong() {
   paint();
   closeSheet();
 }
-function exportSong() {
-  const blob = new Blob([JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2)], { type: 'application/json' });
-  const link = document.createElement('a');
+function songFileName() {
   const safe = (song.name || 'song').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'song';
-  link.href = URL.createObjectURL(blob);
-  link.download = safe + '.json';
+  return safe + '.json';
+}
+/* Phone and desktop Save dialogs read the blob when Save is pressed.
+   Revoking the object URL early made that Save write nothing. */
+function downloadSongFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  link.style.position = 'fixed';
+  link.style.left = '-9999px';
+  document.body.appendChild(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1500);
-  toast('Downloaded a JSON copy');
+  setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 180000);
+}
+async function exportSong() {
+  const blob = new Blob([JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2)], { type: 'application/json' });
+  const filename = songFileName();
+  if (typeof window.showSaveFilePicker === 'function') {
+    let handle = null;
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'JSON song', accept: { 'application/json': ['.json'] } }]
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    if (handle) {
+      try {
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        toast('Saved JSON');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+  }
+  downloadSongFile(blob, filename);
+  toast('Saved JSON');
 }
 function cycleRepeat() {
   song.repeat = { page: 'all', all: 'off', off: 'page' }[song.repeat];
@@ -2438,7 +2477,7 @@ function renderSheet() {
   }
   if (kind === 'menu') {
     title.textContent = 'Backing Band';
-    body.innerHTML = `<p class="note">A practice band: drums, bass, and chords from the page in front of you. Refreshing the page starts over. Download JSON to keep a song.</p><div class="list"><button type="button" data-act="ask-new">New song</button><button type="button" data-act="export">Download JSON</button><button type="button" data-act="import">Import JSON</button></div><p class="note">Presets replace the chords on this page.</p><div class="list">${PRESETS.map((preset, index) => `<button type="button" data-act="preset" data-i="${index}">${preset.name}</button>`).join('')}</div><p class="note">Page order. Use spaces, or type 1121 when every page number is a single digit.</p><input id="seq-input" type="text" aria-label="Page order"><div class="type-row" style="margin-top:8px"><button type="button" data-act="apply-seq">Apply order</button><button type="button" data-act="transpose" data-delta="-1">Page down</button><button type="button" data-act="transpose" data-delta="1">Page up</button></div><p class="note">Space plays and stops. Arrow keys shift the key. Minus and plus nudge the tempo.</p>`;
+    body.innerHTML = `<p class="note">A practice band: drums, bass, and chords from the page in front of you. Refreshing the page starts over. Save JSON to keep a song.</p><div class="list"><button type="button" data-act="ask-new">New song</button><button type="button" data-act="export" aria-label="Save JSON">Save JSON</button><button type="button" data-act="import" aria-label="Open JSON">Open JSON</button></div><p class="note">Presets replace the chords on this page.</p><div class="list">${PRESETS.map((preset, index) => `<button type="button" data-act="preset" data-i="${index}">${preset.name}</button>`).join('')}</div><p class="note">Page order. Use spaces, or type 1121 when every page number is a single digit.</p><input id="seq-input" type="text" aria-label="Page order"><div class="type-row" style="margin-top:8px"><button type="button" data-act="apply-seq">Apply order</button><button type="button" data-act="transpose" data-delta="-1">Page down</button><button type="button" data-act="transpose" data-delta="1">Page up</button></div><p class="note">Space plays and stops. Arrow keys shift the key. Minus and plus nudge the tempo.</p>`;
     $('seq-input').value = song.sequence.join(' ');
     return;
   }
@@ -2557,7 +2596,7 @@ function handle(act, el) {
   if (act === 'transpose') { transposePage(Number(el.dataset.delta)); return; }
   if (act === 'preset') { applyPreset(PRESETS[Number(el.dataset.i)]); return; }
   if (act === 'ask-new') {
-    ask('Replace this song with a fresh one? Download a JSON copy first if you want to keep it.', 'New song', newSong);
+    ask('Replace this song with a fresh one? Save JSON first if you want to keep it.', 'New song', newSong);
     return;
   }
   if (act === 'confirm-yes') {
