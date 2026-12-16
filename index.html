@@ -878,11 +878,11 @@ let currentHit = null;
 let followKey = '';
 
 let ctx = null;
-let drumBus, bassBus, chordBus, chordRoom, masterGain, tuneGain, noiseBuf;
-/* Sampled chords: WebAudioFont player plus FluidR3 GM piano and steel guitar.
-   Files live in vendor/. The oscillator voices below are the fallback. */
-const PIANO_FONT = '_tone_0000_FluidR3_GM_sf2_file';
-const GUITAR_FONT = '_tone_0250_FluidR3_GM_sf2_file';
+let drumBus, bassBus, chordBus, chordRoom, chordTone, masterGain, tuneGain, noiseBuf;
+/* Sampled chords: WebAudioFont player plus JC Revive piano and nylon guitar in vendor/.
+   The oscillator voices below are the fallback. */
+const PIANO_FONT = '_tone_0000_JCLive_sf2_file';
+const GUITAR_FONT = '_tone_0240_FluidR3_GM_sf2_file';
 let fontPlayer = null;
 let fontsReady = false;
 let fontFiles = null;
@@ -1056,11 +1056,21 @@ function buildGraph() {
     chordRoom.dry.gain.cancelScheduledValues(now);
     chordRoom.dry.gain.setValueAtTime(1, now);
     chordRoom.wet.gain.cancelScheduledValues(now);
-    chordRoom.wet.gain.setValueAtTime(0.22, now);
-    chordBus.connect(chordRoom.input);
+    chordRoom.wet.gain.setValueAtTime(0.28, now);
+    chordTone = ctx.createBiquadFilter();
+    chordTone.type = 'lowpass';
+    chordTone.frequency.value = 13200;
+    chordTone.Q.value = 0.55;
+    chordBus.connect(chordTone);
+    chordTone.connect(chordRoom.input);
     chordRoom.output.connect(masterGain);
   } else {
-    chordBus.connect(masterGain);
+    chordTone = ctx.createBiquadFilter();
+    chordTone.type = 'lowpass';
+    chordTone.frequency.value = 13200;
+    chordTone.Q.value = 0.55;
+    chordBus.connect(chordTone);
+    chordTone.connect(masterGain);
   }
   masterGain.connect(comp);
   comp.connect(ctx.destination);
@@ -1358,7 +1368,7 @@ function voiceMidis(chord, style) {
   return midis;
 }
 /* Chord instrument.
-   Piano and guitar play recorded FluidR3 notes through WebAudioFont.
+   Piano and guitar play sampled notes through WebAudioFont (JC Revive grand, nylon guitar).
    The oscillator voices are used only when those files are missing. */
 function playSample(midis, time, dur, vel, strum) {
   if (!fontsReady && !decodeFonts()) return false;
@@ -1454,13 +1464,13 @@ function guitarVoice(midi, time, vel, hold) {
 function chordStrike(midis, time, dur, vel) {
   const notes = midis.slice().sort((a, b) => a - b);
   if (song.instrument === 'guitar') {
-    const hold = Math.max(1.35, Math.min(Math.max(dur, 1.8), 2.4));
-    if (playSample(notes, time, hold, vel * 0.58, true)) return;
+    const hold = Math.max(1.5, Math.min(Math.max(dur, 2), 2.6));
+    if (playSample(notes, time, hold, vel * 0.64, true)) return;
     notes.forEach((midi, index) => guitarVoice(midi, time + index * 0.024, vel * 0.5, Math.min(hold, 0.85)));
     return;
   }
-  const hold = Math.max(dur, 2.1);
-  if (playSample(notes, time, hold, vel * 0.66, false)) return;
+  const hold = Math.max(dur, 2.45);
+  if (playSample(notes, time, hold, vel * 0.72, false)) return;
   notes.forEach(midi => pianoVoice(midi, time, vel * 0.75, Math.max(0.7, dur)));
 }
 function endPad(time) {
@@ -1501,7 +1511,7 @@ function playChord(style, step, chord, time) {
     endPad(time);
     const midis = voiceMidis(chord, style);
     if (fontsReady || decodeFonts()) {
-      const envelopes = fontPlayer.queueChord(ctx, chordBus, window[PIANO_FONT], time, midis.slice(), 6, 0.48) || [];
+      const envelopes = fontPlayer.queueChord(ctx, chordBus, window[PIANO_FONT], time, midis.slice(), 6.2, 0.52) || [];
       padState = { sample: true, envelopes, key, oscs: [], gain: null };
       return;
     }

@@ -5,9 +5,10 @@ WebAudioFontPlayer.js
 
 piano.js
   Acoustic grand piano, General MIDI preset 0
-  Taken from FluidR3_GM via https://github.com/surikov/webaudiofontdata
-  FluidR3 by Frank Wen, MIT license
+  JC Revive soundfont via https://github.com/surikov/webaudiofontdata
+  (webaudiofontdata packages free soundfont presets; see repo licenses per font)
 
 guitar.js
-  Acoustic guitar (steel), General MIDI preset 25
-  Same FluidR3 source and MIT license
+  Acoustic guitar nylon, General MIDI preset 24
+  FluidR3_GM via https://github.com/surikov/webaudiofontdata
+  FluidR3 by Frank Wen, MIT license
