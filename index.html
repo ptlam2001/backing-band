@@ -102,7 +102,8 @@
     display: block;
   }
   #dots i.on { background: var(--amber); }
-  #repeat, #count, #bars, .selectors button {
+  .readout { flex-wrap: wrap; }
+  #repeat, #count, #loop, #bars, .selectors button {
     background: #171b22;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -110,6 +111,7 @@
     padding: 0 10px;
     color: var(--text);
   }
+  #loop.on { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 700; }
   #bars { color: var(--dim); display: inline-flex; align-items: center; }
   #bars.warn { color: var(--danger); }
   .selectors button { flex: 1; text-align: left; min-width: 0; }
@@ -236,6 +238,10 @@
     padding: 8px 0 0 4px;
     font-size: 12px;
   }
+  .bar.in-loop { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
+  .bar.loop-a { box-shadow: inset 3px 0 0 var(--amber); }
+  .bar.loop-b { box-shadow: inset -3px 0 0 var(--amber); }
+  .bar.loop-a.loop-b { box-shadow: inset 3px 0 0 var(--amber), inset -3px 0 0 var(--amber); }
   #playhead {
     position: absolute;
     top: 74px;
@@ -435,6 +441,7 @@
       <div id="dots" aria-hidden="true"></div>
       <button type="button" id="repeat" data-act="cycle-repeat">Page</button>
       <button type="button" id="count" data-act="cycle-count">Count 1</button>
+      <button type="button" id="loop" data-act="loop">Loop</button>
       <span id="bars">4 bars</span>
     </div>
     <div class="selectors">
@@ -505,7 +512,7 @@
    1. Music data: notes, chord types, original style patterns
    2. Song model, presets, save, undo
    3. Audio graph: drums, bass, sampled piano and guitar
-   4. Scheduler: count-in, pages, repeat
+   4. Scheduler: count-in, pages, repeat, bar loop
    5. Screen: stage, sheets, touch editing
    6. Boot
 
@@ -515,6 +522,9 @@
    - Each music step looks up the page, the chord, and the style pattern.
    - Repeat Page wraps that page. Repeat All wraps the sequence.
      Repeat Once stops at the end.
+   - A loop has a start bar and an end bar on the current page.
+     The band plays that region the chosen number of times, then the
+     next chord continues. Forever keeps returning to the start bar.
    - Style, tempo, key, and chord edits are read on the next step,
      so the band follows while it is playing.
    - Key shift moves the sounding pitch. Written chord names stay put.
@@ -592,6 +602,42 @@ function currentPageId() { return song.sequence[viewIndex] || song.sequence[0]; 
 function currentChords() { return song.pages[currentPageId()].chords; }
 function chordBeats(id) {
   return song.pages[id].chords.reduce((sum, chord) => sum + chord.beats, 0);
+}
+function cleanLoop(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const start = clamp(num(raw.start, 0) | 0, 0, 64);
+  const end = clamp(num(raw.end, start) | 0, 0, 64);
+  const times = Number(raw.times) === 0 ? 0 : clamp(num(raw.times, 2) | 0, 1, 32);
+  return { start, end: Math.max(start, end), times };
+}
+function barSpans(id) {
+  const meter = currentStyle().meter;
+  const total = Math.max(pagePlayBeats(id), meter);
+  const spans = [];
+  let cursor = 0;
+  while (cursor < total) {
+    const len = Math.min(meter, total - cursor);
+    spans.push({ start: cursor, beats: len });
+    cursor += len;
+  }
+  return spans;
+}
+function pageLoop(id) {
+  const raw = song.pages[id] && song.pages[id].loop;
+  if (!raw) return null;
+  const spans = barSpans(id);
+  const last = spans.length - 1;
+  let start = clamp(raw.start | 0, 0, last);
+  let end = clamp(raw.end | 0, 0, last);
+  if (end < start) { const swap = start; start = end; end = swap; }
+  const times = Number(raw.times) === 0 ? 0 : clamp(raw.times | 0, 1, 32);
+  const endBeat = spans[end].start + spans[end].beats;
+  return { start, end, times, startEighth: spans[start].start * 2, endEighth: endBeat * 2 };
+}
+function loopLabel(loop) {
+  if (!loop) return 'Loop';
+  const range = (loop.start + 1) + '–' + (loop.end + 1);
+  return loop.times === 0 ? range + ' ∞' : range + ' ×' + loop.times;
 }
 function pagePlayBeats(id) {
   const n = chordBeats(id);
@@ -690,7 +736,7 @@ function normalize(raw) {
   Object.keys(source).slice(0, 16).forEach(id => {
     if (!/^\d+$/.test(id) || Number(id) < 1 || Number(id) > 16) return;
     const chords = Array.isArray(source[id] && source[id].chords) ? source[id].chords : [];
-    song.pages[id] = { chords: chords.slice(0, 64).map(freshChord) };
+    song.pages[id] = { chords: chords.slice(0, 64).map(freshChord), loop: cleanLoop(source[id].loop) };
   });
   let sequence = Array.isArray(raw.sequence) ? raw.sequence.map(String) : ['1'];
   sequence = sequence.filter(id => song.pages[id]).slice(0, 32);
@@ -724,7 +770,8 @@ const transport = {
   eighth: 0,
   countLeft: 0,
   countTotal: 0,
-  timer: 0
+  timer: 0,
+  loopPass: 0
 };
 const cue = [];
 let cueRead = 0;
@@ -1409,6 +1456,21 @@ function locate(pageId, localEighth) {
   }
   return { chordIndex: -1, chord: null };
 }
+/* When the playhead finishes the loop's end bar, either send it back
+   to the start bar or let the next chord continue. */
+function applyLoop(event, eighth) {
+  const loop = pageLoop(event.pageId);
+  if (!loop || loop.endEighth <= loop.startEighth) return event;
+  if (event.localEighth !== loop.endEighth - 1) return event;
+  const heard = transport.loopPass + 1;
+  if (loop.times === 0 || heard < loop.times) {
+    transport.loopPass = heard;
+    event.next = eighth - event.localEighth + loop.startEighth;
+  } else {
+    transport.loopPass = 0;
+  }
+  return event;
+}
 function resolveEighth(eighth) {
   const meter = currentStyle().meter;
   if (song.repeat === 'page') {
@@ -1417,7 +1479,7 @@ function resolveEighth(eighth) {
     if (len <= 0) return { done: true };
     const local = ((eighth % len) + len) % len;
     const found = locate(id, local);
-    return {
+    return applyLoop({
       pageIndex: viewIndex,
       pageId: id,
       localEighth: local,
@@ -1426,7 +1488,7 @@ function resolveEighth(eighth) {
       stepInBar: local % (meter * 2),
       sessionBeat: local / 2,
       next: eighth + 1
-    };
+    }, eighth);
   }
   const total = sessionBeats() * 2;
   if (total <= 0) return { done: true };
@@ -1442,7 +1504,7 @@ function resolveEighth(eighth) {
     if (left < len) {
       const found = locate(id, left);
       const atEnd = song.repeat === 'all' && wrapped + 1 >= total;
-      return {
+      return applyLoop({
         pageIndex: i,
         pageId: id,
         localEighth: left,
@@ -1451,7 +1513,7 @@ function resolveEighth(eighth) {
         stepInBar: left % (meter * 2),
         sessionBeat: (pageStartBeats(i) * 2 + left) / 2,
         next: atEnd ? 0 : wrapped + 1
-      };
+      }, eighth);
     }
     left -= len;
   }
@@ -1519,6 +1581,7 @@ function start(pageIndex, localBeat) {
   transport.eighth = eighthFor(viewIndex, local);
   transport.countTotal = song.precount * meter * 2;
   transport.countLeft = transport.countTotal;
+  transport.loopPass = 0;
   transport.nextTime = ctx.currentTime + 0.06;
   cue.length = 0;
   cueRead = 0;
@@ -1553,6 +1616,7 @@ function retarget(pageIndex, localBeat) {
   viewIndex = clamp(pageIndex, 0, song.sequence.length - 1);
   const local = clamp(localBeat | 0, 0, Math.max(0, pagePlayBeats(song.sequence[viewIndex]) - 1));
   transport.eighth = eighthFor(viewIndex, local);
+  transport.loopPass = 0;
   transport.countLeft = 0;
   transport.countTotal = 0;
   if (ctx) stopVoices(ctx.currentTime);
@@ -1611,9 +1675,12 @@ function renderTicks(beats) {
   let cursor = 0;
   let bar = 0;
   const total = Math.max(beats, meter);
+  const loop = pageLoop(currentPageId());
   while (cursor < total) {
     const len = Math.min(meter, total - cursor);
-    html += `<button type="button" class="bar" data-act="bar" data-bar="${bar}" style="width:${len * width}px">${bar + 1}</button>`;
+    const inLoop = loop && bar >= loop.start && bar <= loop.end;
+    const cls = inLoop ? ' bar in-loop' + (bar === loop.start ? ' loop-a' : '') + (bar === loop.end ? ' loop-b' : '') : ' bar';
+    html += `<button type="button" class="${cls.trim()}" data-act="bar" data-bar="${bar}" style="width:${len * width}px">${bar + 1}</button>`;
     cursor += len;
     bar++;
   }
@@ -1676,6 +1743,13 @@ function paint() {
   $('bars').classList.toggle('warn', chordBeats(currentPageId()) > style.meter * 16);
   $('repeat').textContent = { page: 'Page', all: 'All', off: 'Once' }[song.repeat];
   $('count').textContent = song.precount === 0 ? 'No count' : 'Count ' + song.precount;
+  const loop = pageLoop(currentPageId());
+  const loopButton = $('loop');
+  loopButton.textContent = loopLabel(loop);
+  loopButton.classList.toggle('on', !!loop);
+  loopButton.setAttribute('aria-label', loop
+    ? 'Loop bars ' + (loop.start + 1) + ' to ' + (loop.end + 1) + ', ' + (loop.times === 0 ? 'forever' : loop.times + ' times, then the next chord')
+    : 'Loop');
   const counting = transport.playing && currentHit && currentHit.count && !currentHit.musical;
   if (counting) $('clock').textContent = 'Count ' + currentHit.count;
   else {
@@ -1973,6 +2047,48 @@ function cycleCount() {
   persist();
   paint();
 }
+function ensureLoop() {
+  const page = song.pages[currentPageId()];
+  if (!page.loop) {
+    const last = Math.max(0, barSpans(currentPageId()).length - 1);
+    page.loop = { start: 0, end: last, times: 2 };
+  }
+  return page.loop;
+}
+function setLoopEdge(which, bar) {
+  commit(() => {
+    const loop = ensureLoop();
+    const last = Math.max(0, barSpans(currentPageId()).length - 1);
+    const value = clamp(bar | 0, 0, last);
+    if (which === 'end') loop.end = value;
+    else loop.start = value;
+    if (loop.end < loop.start) {
+      const swap = loop.start;
+      loop.start = loop.end;
+      loop.end = swap;
+    }
+  });
+  transport.loopPass = 0;
+  refreshSheet();
+}
+function setLoopTimes(times) {
+  commit(() => {
+    const loop = ensureLoop();
+    loop.times = times === 0 ? 0 : clamp(times | 0, 1, 32);
+  });
+  transport.loopPass = 0;
+  refreshSheet();
+}
+function stepLoopTimes(delta) {
+  const current = pageLoop(currentPageId());
+  let times = current ? current.times : 2;
+  if (times === 0) times = delta < 0 ? 8 : 0;
+  else {
+    times = clamp(times + delta, 1, 32);
+    if (delta > 0 && current && current.times === 32) times = 0;
+  }
+  setLoopTimes(times);
+}
 function nudgeTempo(delta) {
   const next = clamp(song.tempo + delta, 40, 240);
   if (next === song.tempo) return;
@@ -2152,6 +2268,31 @@ function renderSheet() {
     body.innerHTML = `<div class="choices">${roots}</div><div class="type-row" style="margin-top:8px">${types}</div><p class="note">${lengthLabel(chord.beats)}</p><div class="type-row"><button type="button" data-act="shorter">Shorter</button><button type="button" data-act="longer">Longer</button></div><p class="note">Bass note</p><div class="choices">${basses}</div><div class="type-row" style="margin-top:10px"><button type="button" data-act="move-left">Move left</button><button type="button" data-act="move-right">Move right</button><button type="button" data-act="split">Split</button><button type="button" data-act="duplicate">Duplicate</button><button type="button" data-act="delete-chord">Delete</button></div>`;
     return;
   }
+  if (kind === 'loop') {
+    title.textContent = 'Loop';
+    const id = currentPageId();
+    const count = barSpans(id).length;
+    const loop = pageLoop(id);
+    const start = loop ? loop.start : 0;
+    const end = loop ? loop.end : count - 1;
+    const times = loop ? loop.times : 2;
+    const bars = (which, current) => Array.from({ length: count }, (_, index) => {
+      const on = loop && index === current ? ' pick' : '';
+      return `<button type="button" class="${on}" data-act="loop-bar" data-which="${which}" data-bar="${index}">${index + 1}</button>`;
+    }).join('');
+    const picks = [2, 3, 4, 8, 0].map(value => {
+      const on = loop && times === value ? ' pick' : '';
+      const label = value === 0 ? 'Forever' : String(value);
+      return `<button type="button" class="${on}" data-act="loop-times" data-times="${value}">${label}</button>`;
+    }).join('');
+    const summary = !loop
+      ? 'Choose the first bar and the last bar. The loop starts as soon as you tap one.'
+      : (times === 0
+        ? 'Bars ' + (start + 1) + '–' + (end + 1) + ' keep looping.'
+        : 'Bars ' + (start + 1) + '–' + (end + 1) + ' play ' + times + (times === 1 ? ' time' : ' times') + ', then the next chord.');
+    body.innerHTML = `<p class="note">Start</p><div class="choices">${bars('start', start)}</div><p class="note">End</p><div class="choices">${bars('end', end)}</div><p class="note">How many times, then the next chord</p><div class="type-row"><button type="button" data-act="loop-step" data-delta="-1">Fewer</button><button type="button" data-act="loop-times" data-times="${times}">${times === 0 ? 'Forever' : times + (times === 1 ? ' time' : ' times')}</button><button type="button" data-act="loop-step" data-delta="1">More</button></div><div class="choices">${picks}</div><div class="type-row" style="margin-top:10px"><button type="button" data-act="loop-off">Loop off</button></div><p class="note">${summary} The first pass counts as one. Forever does not move on.</p>`;
+    return;
+  }
   if (kind === 'page') {
     title.textContent = 'Page ' + currentPageId();
     body.innerHTML = `<div class="list"><button type="button" data-act="repeat-page">Play this page again next</button><button type="button" data-act="clear-page">Clear chords</button><button type="button" data-act="transpose" data-delta="-1">Transpose down</button><button type="button" data-act="transpose" data-delta="1">Transpose up</button><button type="button" data-act="remove-page">Remove from sequence</button></div><p class="note">The same page can appear more than once. Clearing chords does not remove it from the sequence.</p>`;
@@ -2194,6 +2335,16 @@ function handle(act, el) {
   if (act === 'key') { openSheet('key'); return; }
   if (act === 'cycle-repeat') { cycleRepeat(); return; }
   if (act === 'cycle-count') { cycleCount(); return; }
+  if (act === 'loop') { openSheet('loop'); return; }
+  if (act === 'loop-bar') { setLoopEdge(el.dataset.which, Number(el.dataset.bar)); return; }
+  if (act === 'loop-times') { setLoopTimes(Number(el.dataset.times)); return; }
+  if (act === 'loop-step') { stepLoopTimes(Number(el.dataset.delta)); return; }
+  if (act === 'loop-off') {
+    commit(() => { delete song.pages[currentPageId()].loop; });
+    transport.loopPass = 0;
+    refreshSheet();
+    return;
+  }
   if (act === 'hide-hint') { dismissHint(); return; }
   if (act === 'add-chord') { addChord(); return; }
   if (act === 'bar') { onBar(Number(el.dataset.bar)); return; }
