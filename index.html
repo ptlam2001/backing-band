@@ -2177,9 +2177,19 @@ function newSong() {
   paint();
   closeSheet();
 }
+function defaultSaveBaseName() {
+  const name = String(song.name || 'Session').trim().slice(0, 80);
+  return name || 'Session';
+}
+function filenameFromUserInput(raw) {
+  let name = String(raw == null ? '' : raw).trim();
+  if (!name) name = defaultSaveBaseName();
+  name = name.replace(/\.json$/i, '').replace(/[\\/:*?"<>|]+/g, '-').trim();
+  if (!name || name === '.') name = 'song';
+  return name + '.json';
+}
 function songFileName() {
-  const safe = (song.name || 'song').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'song';
-  return safe + '.json';
+  return filenameFromUserInput(defaultSaveBaseName());
 }
 function songPayloadText() {
   return JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2);
@@ -2225,7 +2235,18 @@ function downloadSongFile(blob, filename) {
 }
 /* Save must start on the Menu click. Coc Coc and Via expose showSaveFilePicker
    on some builds but write 0 bytes; async fallbacks then lose the user gesture. */
-function exportSong() {
+function openSaveSheet() {
+  sheetState.kind = 'save';
+  showSheet();
+  requestAnimationFrame(() => {
+    const field = $('save-name');
+    if (!field) return;
+    field.value = defaultSaveBaseName();
+    field.focus();
+    try { field.select(); } catch (err) { /* some phones */ }
+  });
+}
+function exportSongAs(filename) {
   let jsonText;
   try {
     jsonText = songPayloadText();
@@ -2238,19 +2259,19 @@ function exportSong() {
     return;
   }
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-  const filename = songFileName();
+  const safeFile = filenameFromUserInput(filename);
   if (!canUseSaveFilePicker()) {
     if (isViaBrowser()) {
-      void shareOrDownloadSong(jsonText, blob, filename);
+      void shareOrDownloadSong(jsonText, blob, safeFile);
       return;
     }
-    downloadSongFile(blob, filename);
+    downloadSongFile(blob, safeFile);
     toast(isCocCocBrowser()
       ? 'Saved JSON — check the Downloads folder (Cốc Cốc)'
       : 'Saved JSON — check Downloads');
     return;
   }
-  void exportSongWithPicker(jsonText, blob, filename);
+  void exportSongWithPicker(jsonText, blob, safeFile);
 }
 async function shareOrDownloadSong(jsonText, blob, filename) {
   if (isAndroidDevice() && typeof navigator.share === 'function') {
@@ -2559,6 +2580,12 @@ function renderSheet() {
     $('seq-input').value = song.sequence.join(' ');
     return;
   }
+  if (kind === 'save') {
+    title.textContent = 'Save JSON';
+    body.innerHTML = '<p class="note">Type the file name, then tap Save. .json is added for you.</p><input id="save-name" type="text" aria-label="File name" maxlength="80" autocomplete="off"><div class="type-row" style="margin-top:10px"><button type="button" data-act="confirm-export">Save</button><button type="button" data-act="close">Cancel</button></div>';
+    $('save-name').value = defaultSaveBaseName();
+    return;
+  }
   if (kind === 'confirm') {
     title.textContent = 'Please confirm';
     body.innerHTML = `<p class="note">${sheetState.message}</p><div class="type-row"><button type="button" data-act="confirm-yes">${sheetState.yes}</button><button type="button" data-act="close">Cancel</button></div>`;
@@ -2683,7 +2710,15 @@ function handle(act, el) {
     if (action) action();
     return;
   }
-  if (act === 'export') { closeSheet(); exportSong(); return; }
+  if (act === 'export') { openSaveSheet(); return; }
+  if (act === 'confirm-export') {
+    const field = $('save-name');
+    const filename = field ? filenameFromUserInput(field.value) : songFileName();
+    closeSheet();
+    paint();
+    exportSongAs(filename);
+    return;
+  }
   if (act === 'import') { $('import-file').click(); return; }
   if (act === 'apply-seq') { applySequence($('seq-input').value); return; }
 }
@@ -2791,6 +2826,11 @@ function boot() {
     const tag = document.activeElement && document.activeElement.tagName;
     const typing = tag === 'INPUT' || tag === 'TEXTAREA';
     if (event.key === 'Escape') { closeSheet(); return; }
+    if (event.key === 'Enter' && sheetState.kind === 'save' && document.activeElement && document.activeElement.id === 'save-name') {
+      event.preventDefault();
+      handle('confirm-export', null);
+      return;
+    }
     if (event.key === 'Enter' && document.activeElement && document.activeElement.classList.contains('chord')) {
       const index = Number(document.activeElement.dataset.i);
       if (loopPick) { setLoopChord(index); return; }
