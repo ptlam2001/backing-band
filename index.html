@@ -2180,8 +2180,13 @@ function songFileName() {
   const safe = (song.name || 'song').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'song';
   return safe + '.json';
 }
+function songPayloadText() {
+  return JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2);
+}
 /* Phone and desktop Save dialogs read the blob when Save is pressed.
-   Revoking the object URL early made that Save write nothing. */
+   Revoking the object URL early made that Save write nothing.
+   showSaveFilePicker also empties the target file as soon as the user confirms;
+   if the write fails, a 0-byte file is left unless we abort the stream. */
 function downloadSongFile(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -2198,7 +2203,18 @@ function downloadSongFile(blob, filename) {
   }, 180000);
 }
 async function exportSong() {
-  const blob = new Blob([JSON.stringify({ app: 'backing-band', version: 1, song, viewIndex }, null, 2)], { type: 'application/json' });
+  let jsonText;
+  try {
+    jsonText = songPayloadText();
+  } catch (err) {
+    toast('Could not build the song file');
+    return;
+  }
+  if (!jsonText || jsonText.length < 20) {
+    toast('Song is too small to save');
+    return;
+  }
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const filename = songFileName();
   if (typeof window.showSaveFilePicker === 'function') {
     let handle = null;
@@ -2211,14 +2227,22 @@ async function exportSong() {
       if (err && err.name === 'AbortError') return;
     }
     if (handle) {
+      let writable = null;
       try {
-        const writable = await handle.createWritable();
-        await writable.write(blob);
+        writable = await handle.createWritable();
+        await writable.write(jsonText);
         await writable.close();
+        writable = null;
+        const saved = await handle.getFile();
+        if (!saved.size || saved.size < 20) throw new Error('empty');
         toast('Saved JSON');
         return;
       } catch (err) {
+        if (writable) {
+          try { await writable.abort(); } catch (abortErr) { /* discard partial swap file */ }
+        }
         if (err && err.name === 'AbortError') return;
+        toast('Could not write there. Use the download copy instead.');
       }
     }
   }
@@ -2661,11 +2685,24 @@ function boot() {
     $('import-file').value = '';
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => { toast('Could not read that file'); };
     reader.onload = () => {
+      const raw = String(reader.result || '').trim();
+      if (!raw) {
+        toast('That file is empty. Save again or pick a different file.');
+        return;
+      }
+      let data;
       try {
-        const data = JSON.parse(String(reader.result));
+        data = JSON.parse(raw);
+      } catch (err) {
+        toast('That file is not a song (bad JSON). If Save failed, delete the empty file and save again.');
+        return;
+      }
+      try {
         if (!data || typeof data !== 'object' || (!data.song && !data.pages)) throw new Error('shape');
-        song = normalize(data.song || data);
+        const next = normalize(data.song || data);
+        song = next;
         viewIndex = clamp(num(data.viewIndex, 0), 0, song.sequence.length - 1);
         selected = null;
         undo = [];
@@ -2677,7 +2714,7 @@ function boot() {
         paint();
         closeSheet();
         toast('Song imported');
-      } catch (err) { toast('That file is not a song'); }
+      } catch (err) { toast('That file is not a Backing Band song'); }
     };
     reader.readAsText(file);
   });
