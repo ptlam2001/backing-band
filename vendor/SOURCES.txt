@@ -1,0 +1,13 @@
+WebAudioFontPlayer.js
+  WebAudioFont 3.0.4 by Sergey Surikov
+  https://github.com/surikov/webaudiofont
+  License: GPL-3.0-or-later
+
+piano.js
+  Acoustic grand piano, General MIDI preset 0
+  Taken from FluidR3_GM via https://github.com/surikov/webaudiofontdata
+  FluidR3 by Frank Wen, MIT license
+
+guitar.js
+  Acoustic guitar (steel), General MIDI preset 25
+  Same FluidR3 source and MIT license
