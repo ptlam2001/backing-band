@@ -13,7 +13,7 @@
     --stage: #0c0e12;
     --deck: #1c1a17;
     --text: #f4f0e6;
-    --dim: #a39c90;
+    --dim: #d4cdc2;
     --amber: #f0b429;
     --ink: #1a120c;
     --line: rgba(255, 255, 255, 0.08);
@@ -29,6 +29,7 @@
     background: var(--bg);
     color: var(--text);
     font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 18px;
     overflow: hidden;
     overscroll-behavior: none;
     touch-action: manipulation;
@@ -48,8 +49,8 @@
   header {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 10px 4px;
+    gap: 8px;
+    padding: 6px 10px 2px;
   }
   #song-name {
     flex: 1;
@@ -57,96 +58,105 @@
     background: transparent;
     border: 0;
     border-bottom: 1px solid transparent;
-    font-size: 18px;
+    font-size: 22px;
     font-weight: 700;
-    padding: 6px 2px;
+    padding: 4px 2px;
   }
   #song-name:focus { border-bottom-color: var(--amber); }
-  header .icon, .deck .texty, .page {
+  header .icon, .deck .texty, .page, #volume {
     background: #2a261f;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    min-width: 40px;
-    min-height: 40px;
+    border-radius: 8px;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 8px;
   }
   header .icon { padding: 0 8px; }
   .stage {
     flex: 1;
     min-width: 0;
     min-height: 0;
-    margin: 6px 10px 8px;
+    overflow: hidden;
+    margin: 6px 10px 4px;
     background: var(--stage);
     border-radius: 16px;
     border: 1px solid #222733;
     display: flex;
     flex-direction: column;
-    padding: 8px 10px 10px;
-    gap: 6px;
+    padding: 8px 10px 8px;
+    gap: 8px;
   }
-  .readout, .selectors, .subrow {
+  .readout, .tools, .selectors {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
+  .readout, .tools { flex-wrap: wrap; }
   #clock {
     font-variant-numeric: tabular-nums;
-    font-weight: 650;
-    min-width: 7.2em;
+    font-weight: 700;
+    font-size: 18px;
   }
-  #dots { display: flex; gap: 4px; flex: 1; }
+  #dots { display: flex; gap: 5px; }
   #dots i {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     background: #343844;
     display: block;
   }
   #dots i.on { background: var(--amber); }
-  .readout { flex-wrap: wrap; }
-  #repeat, #count, #loop, #loop-tools button, #bars, .selectors button {
+  #repeat, #count, #loop, #loop-tools button, .selectors button {
     background: #171b22;
     border: 1px solid var(--line);
     border-radius: 999px;
-    min-height: 36px;
+    min-height: 32px;
     padding: 0 10px;
     color: var(--text);
+    font-size: 16px;
+    line-height: 1;
   }
-  #loop.on { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 700; }
-  #loop-tools { display: inline-flex; gap: 4px; align-items: center; }
+  #loop.on, #volume.on { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 700; }
+  #loop-tools { display: inline-flex; gap: 6px; align-items: center; }
   #loop-tools[hidden] { display: none !important; }
-  #bars { color: var(--dim); display: inline-flex; align-items: center; }
+  #bars { color: var(--dim); font-size: 16px; margin-left: auto; }
   #bars.warn { color: var(--danger); }
-  .selectors button { flex: 1; text-align: left; min-width: 0; }
-  #style-btn { flex: 1.5; }
-  .selectors b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .selectors small, #lock-note { color: var(--dim); font-size: 11px; }
-  .instr { display: flex; gap: 6px; }
+  .selectors button { flex: 1; text-align: left; min-width: 0; padding: 4px 10px; }
+  #style-btn { flex: 1.6; }
+  .selectors b { display: block; font-size: 20px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .selectors small, #lock-note { color: var(--dim); font-size: 14px; }
+  .instr { display: flex; gap: 8px; }
   .instr button {
-    flex: 1;
-    min-height: 42px;
+    flex: none;
+    min-height: 32px;
+    padding: 0 14px;
     border-radius: 999px;
     border: 1px solid var(--line);
     background: #171b22;
+    font-size: 16px;
     font-weight: 650;
   }
   .instr button.pick { background: var(--amber); color: var(--ink); border-color: var(--amber); }
   #hint {
     margin: 0;
     color: var(--dim);
-    font-size: 12px;
+    font-size: 16px;
     line-height: 1.35;
   }
   #hint button {
     background: transparent;
     border: 0;
     color: var(--amber);
-    min-width: 44px;
-    min-height: 36px;
+    min-width: 36px;
+    min-height: 32px;
     padding: 0 8px;
+    font-size: 16px;
   }
   .piano {
     position: relative;
-    height: 34px;
+    height: 26px;
     border-radius: 6px;
     overflow: hidden;
     background: #d9d3c6;
@@ -165,7 +175,7 @@
     border-radius: 0 0 2px 2px;
   }
   .blacks i.on { background: #c4840d; }
-  #heard { margin: 0; min-height: 0; color: var(--amber); font-size: 12px; }
+  #heard { margin: 0; min-height: 0; color: var(--amber); font-size: 16px; }
   #heard:empty { display: none; }
   #chord-scroll {
     flex: 1;
@@ -178,14 +188,14 @@
     align-items: center;
   }
   #chord-inner { position: relative; flex: 0 0 auto; min-height: 120px; }
-  .blocks { display: flex; align-items: stretch; height: 78px; }
+  .blocks { display: flex; align-items: stretch; height: 84px; }
   .chord {
     position: relative;
     flex: none;
-    height: 74px;
+    height: 80px;
     border: 0;
     border-radius: 12px;
-    padding: 8px 16px 6px 8px;
+    padding: 6px 14px 4px 8px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -193,9 +203,9 @@
     box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.18);
     user-select: none;
   }
-  .chord b { font-size: 18px; line-height: 1; color: var(--ink); }
-  .chord b.tiny { font-size: 13px; }
-  .chord small { color: rgba(26, 18, 12, 0.75); font-size: 10px; }
+  .chord b { font-size: 28px; line-height: 1; color: var(--ink); }
+  .chord b.tiny { font-size: 18px; }
+  .chord small { color: rgba(26, 18, 12, 0.82); font-size: 14px; }
   .chord.sel { outline: 2px solid #fff; outline-offset: -3px; }
   .chord.on { outline: 2px solid var(--amber); outline-offset: -3px; }
   .chord.in-loop { box-shadow: inset 0 0 0 3px #1a120c; }
@@ -203,7 +213,7 @@
   .chord.in-loop.arm { box-shadow: inset 0 0 0 3px #1a120c, inset 0 -5px 0 var(--amber); }
   .loop-mark {
     align-self: flex-start;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -233,26 +243,26 @@
   }
   .add {
     flex: none;
-    width: 56px;
-    height: 74px;
+    width: 44px;
+    height: 80px;
     margin-left: 6px;
     border-radius: 12px;
     border: 1px dashed #465064;
     background: transparent;
     color: var(--text);
-    font-size: 28px;
+    font-size: 26px;
   }
-  #ticks { display: flex; height: 40px; }
+  #ticks { display: flex; height: 32px; }
   .bar {
     flex: none;
-    height: 40px;
+    height: 32px;
     border: 0;
     border-left: 1px solid #2c3342;
     background: transparent;
     color: var(--dim);
     text-align: left;
-    padding: 8px 0 0 4px;
-    font-size: 12px;
+    padding: 6px 0 0 4px;
+    font-size: 16px;
   }
   .bar.in-loop { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
   .bar.loop-a { box-shadow: inset 3px 0 0 var(--amber); }
@@ -260,7 +270,7 @@
   .bar.loop-a.loop-b { box-shadow: inset 3px 0 0 var(--amber), inset -3px 0 0 var(--amber); }
   #playhead {
     position: absolute;
-    top: 74px;
+    top: 80px;
     left: 0;
     width: 0;
     height: 0;
@@ -273,82 +283,103 @@
   .pages {
     display: flex;
     gap: 6px;
-    overflow-x: auto;
+    align-items: center;
+    overflow: hidden;
     flex: none;
     padding-bottom: 2px;
   }
-  .page {
-    min-width: 40px;
-    padding: 0 10px;
+  .page-list {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
   }
+  .page { min-width: 32px; flex: none; }
   .page.on { background: #3d4f86; border-color: #6d84c8; }
+  .page.remove { color: #ffd0c8; border-color: rgba(225, 93, 76, 0.55); }
+  .page.remove.off { opacity: 0.4; }
   .deck {
     background: var(--deck);
-    padding: 8px 10px calc(10px + var(--safe-b));
+    padding: 6px 10px calc(6px + var(--safe-b));
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
     border-top: 1px solid var(--line);
+    flex: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
-  .transport { display: flex; gap: 8px; align-items: center; }
   #play {
-    width: 76px;
-    height: 76px;
+    width: 48px;
+    height: 48px;
     flex: none;
     border: 0;
     border-radius: 50%;
     background: radial-gradient(circle at 40% 35%, #ffe7a3, #e0a21a 52%, #a87410);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
     display: grid;
     place-items: center;
   }
   #play-icon {
     width: 0;
     height: 0;
-    border-left: 22px solid var(--ink);
-    border-top: 13px solid transparent;
-    border-bottom: 13px solid transparent;
-    margin-left: 5px;
+    border-left: 14px solid var(--ink);
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    margin-left: 3px;
   }
   #play.stop #play-icon {
-    width: 18px;
-    height: 18px;
+    width: 13px;
+    height: 13px;
     border: 0;
     margin: 0;
     background: var(--ink);
   }
-  .sliders {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
+  #tempo-slider { flex: 1 1 72px; min-width: 64px; height: 24px; }
+  .texty {
+    background: #2a261f;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 16px;
   }
-  .sliders label, .tempo-row label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
-    color: var(--dim);
-    min-width: 0;
-  }
+  .texty.lit, #tempo-reset.lit, #mix-reset.lit { color: var(--amber); border-color: #6a5420; }
   input[type="range"] {
     width: 100%;
     accent-color: var(--amber);
-    height: 36px;
+    height: 32px;
     margin: 0;
     background: transparent;
   }
-  .row2, .tempo-row { display: flex; gap: 6px; align-items: center; }
-  .texty { padding: 0 10px; background: #2a261f; border: 1px solid var(--line); border-radius: 10px; min-height: 40px; }
-  .texty.lit, #tempo-reset.lit, #mix-reset.lit { color: var(--amber); border-color: #6a5420; }
-  .tempo-row input[type="range"] { flex: 1; }
+  /* Volume lives in its own panel so the chord row keeps the screen. */
+  #mixer .mix-body {
+    overflow: auto;
+    padding: 4px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #mixer label {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    color: var(--text);
+  }
+  .mix-actions { display: flex; gap: 8px; }
+  .mix-actions .texty { flex: 1; min-height: 36px; font-size: 16px; }
   #backdrop {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.5);
     z-index: 20;
   }
-  #sheet {
+  #sheet, #mixer {
     position: fixed;
     left: 0;
     right: 0;
@@ -364,16 +395,17 @@
   }
   .grab { width: 42px; height: 4px; border-radius: 4px; background: #5c564c; margin: 8px auto; }
   .sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 0 14px 6px; }
-  .sheet-head h2 { margin: 0; font-size: 18px; }
+  .sheet-head h2 { margin: 0; font-size: 22px; }
   .sheet-body { overflow: auto; padding: 4px 14px 18px; }
-  .choices, .type-row, .shift-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .choices, .type-row, .shift-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .choices button, .type-row button, .shift-row button, .list button, .style-row {
-    min-height: 44px;
-    min-width: 44px;
-    border-radius: 10px;
+    min-height: 36px;
+    min-width: 36px;
+    border-radius: 8px;
     border: 1px solid var(--line);
     background: #322e28;
-    padding: 0 10px;
+    padding: 4px 10px;
+    font-size: 17px;
   }
   .choices button.pick, .type-row button.pick, .shift-row button.pick, .style-row.pick {
     background: #f0b429;
@@ -388,11 +420,12 @@
     margin-bottom: 6px;
     text-align: left;
   }
-  .note { color: var(--dim); font-size: 13px; line-height: 1.4; }
-  .check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+  .note { color: var(--dim); font-size: 16px; line-height: 1.4; }
+  .check { display: flex; gap: 8px; align-items: center; min-height: 36px; font-size: 16px; }
   #seq-input, .sheet-body input[type="text"] {
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
+    font-size: 18px;
     border-radius: 10px;
     border: 1px solid var(--line);
     background: #1a1815;
@@ -436,7 +469,24 @@
       border-left: 1px solid var(--line);
     }
     #chord-scroll { min-width: 0; }
-    #play { width: 64px; height: 64px; }
+    #play { width: 44px; height: 44px; }
+  }
+  /* Short phones: keep the chord row inside the stage, deck on one line. */
+  @media (max-height: 680px) {
+    #hint, #piano { display: none !important; }
+    .stage { margin: 4px 8px 2px; padding: 6px 8px; gap: 6px; }
+    .selectors button { padding: 2px 8px; }
+    .selectors b { font-size: 18px; }
+    #chord-scroll, #chord-inner { min-height: 100px; }
+    .blocks { height: 76px; }
+    .chord { height: 72px; }
+    .add { height: 72px; }
+    #playhead { top: 72px; }
+    #ticks { height: 28px; }
+    .bar { height: 28px; padding-top: 4px; font-size: 15px; }
+    .pages { margin: 0; padding-bottom: 0; }
+    .deck { padding: 4px 8px calc(4px + var(--safe-b)); }
+    #play { width: 44px; height: 44px; }
   }
   @media (prefers-reduced-motion: reduce) {
     #toast { transition: none; }
@@ -455,6 +505,9 @@
     <div class="readout">
       <div id="clock">0:00 / 0:00</div>
       <div id="dots" aria-hidden="true"></div>
+      <span id="bars">4 bars</span>
+    </div>
+    <div class="tools">
       <button type="button" id="repeat" data-act="cycle-repeat">Page</button>
       <button type="button" id="count" data-act="cycle-count">Count 1</button>
       <button type="button" id="loop" data-act="loop">Loop</button>
@@ -464,7 +517,6 @@
         <button type="button" data-act="loop-step" data-delta="1" aria-label="More times">+</button>
         <button type="button" data-act="loop-off">Clear</button>
       </span>
-      <span id="bars">4 bars</span>
     </div>
     <div class="selectors">
       <button type="button" id="style-btn" data-act="style">
@@ -497,27 +549,13 @@
     <div id="pages" class="pages"></div>
   </section>
   <section class="deck">
-    <div class="transport">
-      <button type="button" id="play" data-act="play" aria-label="Play"><span id="play-icon"></span></button>
-      <div class="sliders">
-        <label>Master<input id="vol-master" type="range" min="0" max="100" value="80"></label>
-        <label>Drums<input id="vol-drums" type="range" min="0" max="100" value="78"></label>
-        <label>Bass<input id="vol-bass" type="range" min="0" max="100" value="74"></label>
-        <label><span id="chord-mix-label">Piano</span><input id="vol-chords" type="range" min="0" max="100" value="58"></label>
-      </div>
-    </div>
-    <div class="row2">
-      <button type="button" class="texty" id="mute" data-act="mute" aria-label="Mute">Mute</button>
-      <button type="button" class="texty" id="top" data-act="top">Top</button>
-      <button type="button" class="texty" id="a440" data-act="tune">A440</button>
-      <button type="button" class="texty" id="mix-reset" data-act="mix-reset">Mix</button>
-    </div>
-    <div class="tempo-row">
-      <button type="button" class="texty" id="tempo-minus" data-act="tempo-down" aria-label="Slower">−</button>
-      <input id="tempo-slider" type="range" min="40" max="240" value="104" aria-label="Tempo">
-      <button type="button" class="texty" id="tempo-plus" data-act="tempo-up" aria-label="Faster">+</button>
-      <button type="button" class="texty" id="tempo-reset" data-act="tempo-reset" aria-label="Style tempo">Reset</button>
-    </div>
+    <button type="button" id="play" data-act="play" aria-label="Play"><span id="play-icon"></span></button>
+    <button type="button" class="texty" id="tempo-minus" data-act="tempo-down" aria-label="Slower">−</button>
+    <input id="tempo-slider" type="range" min="40" max="240" value="104" aria-label="Tempo">
+    <button type="button" class="texty" id="tempo-plus" data-act="tempo-up" aria-label="Faster">+</button>
+    <button type="button" class="texty" id="tempo-reset" data-act="tempo-reset" aria-label="Style tempo">Reset</button>
+    <button type="button" class="texty" id="volume" data-act="volume" aria-expanded="false">Volume</button>
+    <button type="button" class="texty" id="top" data-act="top">Top</button>
   </section>
 </div>
 <div id="backdrop" data-act="close" hidden></div>
@@ -525,6 +563,21 @@
   <div class="grab"></div>
   <div class="sheet-head"><h2 id="sheet-title">Edit</h2><button type="button" class="texty" data-act="close">Close</button></div>
   <div class="sheet-body" id="sheet-body"></div>
+</div>
+<div id="mixer" hidden>
+  <div class="grab"></div>
+  <div class="sheet-head"><h2>Volume</h2><button type="button" class="texty" data-act="close">Close</button></div>
+  <div class="mix-body">
+    <label>Master<input id="vol-master" type="range" min="0" max="100" value="80"></label>
+    <label>Drums<input id="vol-drums" type="range" min="0" max="100" value="78"></label>
+    <label>Bass<input id="vol-bass" type="range" min="0" max="100" value="74"></label>
+    <label><span id="chord-mix-label">Piano</span><input id="vol-chords" type="range" min="0" max="100" value="58"></label>
+    <div class="mix-actions">
+      <button type="button" class="texty" id="mute" data-act="mute" aria-label="Mute">Mute</button>
+      <button type="button" class="texty" id="a440" data-act="tune">A440</button>
+      <button type="button" class="texty" id="mix-reset" data-act="mix-reset">Reset mix</button>
+    </div>
+  </div>
 </div>
 <div id="toast" role="status"></div>
 <input id="import-file" type="file" accept="application/json,.json" hidden>
@@ -535,7 +588,7 @@
    2. Song model, presets, save, undo
    3. Audio graph: drums, bass, sampled piano and guitar
    4. Scheduler: count-in, pages, repeat, bar loop
-   5. Screen: stage, sheets, touch editing
+   5. Screen: stage, compact transport, volume in its own panel
    6. Boot
 
    Playback pseudocode
@@ -696,9 +749,9 @@ function sessionBeats() {
   return song.sequence.reduce((sum, id) => sum + pagePlayBeats(id), 0);
 }
 function beatW() {
-  if (window.innerWidth < 380) return 30;
-  if (window.innerWidth < 800) return 34;
-  return 42;
+  if (window.innerWidth < 380) return 40;
+  if (window.innerWidth < 800) return 46;
+  return 56;
 }
 function spell(pc) {
   const row = song.useFlats ? FLAT : SHARP;
@@ -1747,8 +1800,11 @@ function renderPages() {
   const html = song.sequence.map((id, index) => {
     return `<button type="button" class="page${index === viewIndex ? ' on' : ''}" data-act="page" data-i="${index}">${id}</button>`;
   }).join('');
-  $('pages').innerHTML = html +
+  const only = song.sequence.length <= 1 ? ' off' : '';
+  $('pages').innerHTML =
+    `<div class="page-list">${html}</div>` +
     '<button type="button" class="page" data-act="add-page" aria-label="Add page">+</button>' +
+    `<button type="button" class="page remove${only}" data-act="remove-page" aria-label="Remove this page">Remove</button>` +
     '<button type="button" class="page" data-act="page-tools" aria-label="Page tools">···</button>';
 }
 function renderDynamic() {
@@ -1827,6 +1883,9 @@ function paint() {
   $('dots').innerHTML = Array.from({ length: meter }, (_, index) => `<i class="${transport.playing && currentHit && currentHit.musical && index === beatInBar ? 'on' : ''}"></i>`).join('');
   $('play').classList.toggle('stop', transport.playing);
   $('play').setAttribute('aria-label', transport.playing ? 'Stop' : 'Play');
+  const mixerOpen = !$('mixer').hidden;
+  $('volume').classList.toggle('on', mixerOpen);
+  $('volume').setAttribute('aria-expanded', mixerOpen ? 'true' : 'false');
   $('mute').classList.toggle('lit', song.mix.mute);
   $('mute').textContent = song.mix.mute ? 'Muted' : 'Mute';
   $('a440').classList.toggle('lit', !!tuneOsc);
@@ -2295,15 +2354,22 @@ function openSheet(kind) {
   showSheet();
 }
 function showSheet() {
+  $('mixer').hidden = true;
   renderSheet();
   $('backdrop').hidden = false;
   $('sheet').hidden = false;
+  const volumeOn = !$('mixer').hidden;
+  $('volume').classList.toggle('on', volumeOn);
+  $('volume').setAttribute('aria-expanded', volumeOn ? 'true' : 'false');
 }
 function closeSheet() {
   sheetState.kind = null;
   sheetState.action = null;
   $('backdrop').hidden = true;
   $('sheet').hidden = true;
+  $('mixer').hidden = true;
+  $('volume').classList.remove('on');
+  $('volume').setAttribute('aria-expanded', 'false');
 }
 function refreshSheet() {
   if (!sheetState.kind) return;
@@ -2367,12 +2433,12 @@ function renderSheet() {
   }
   if (kind === 'page') {
     title.textContent = 'Page ' + currentPageId();
-    body.innerHTML = `<div class="list"><button type="button" data-act="repeat-page">Play this page again next</button><button type="button" data-act="clear-page">Clear chords</button><button type="button" data-act="transpose" data-delta="-1">Transpose down</button><button type="button" data-act="transpose" data-delta="1">Transpose up</button><button type="button" data-act="remove-page">Remove from sequence</button></div><p class="note">The same page can appear more than once. Clearing chords does not remove it from the sequence.</p>`;
+    body.innerHTML = `<div class="list"><button type="button" data-act="repeat-page">Play this page again next</button><button type="button" data-act="clear-page">Clear chords</button><button type="button" data-act="transpose" data-delta="-1">Transpose down</button><button type="button" data-act="transpose" data-delta="1">Transpose up</button><button type="button" data-act="remove-page">Remove this page</button></div><p class="note">The same page can appear more than once. Clearing chords does not remove it from the sequence. Remove drops this step. The last page stays.</p>`;
     return;
   }
   if (kind === 'menu') {
     title.textContent = 'Backing Band';
-    body.innerHTML = `<p class="note">A practice band: drums, bass, and chords from the page in front of you.</p><div class="list"><button type="button" data-act="ask-new">New song</button><button type="button" data-act="export">Download JSON</button><button type="button" data-act="import">Import JSON</button></div><p class="note">Presets replace the chords on this page.</p><div class="list">${PRESETS.map((preset, index) => `<button type="button" data-act="preset" data-i="${index}">${preset.name}</button>`).join('')}</div><p class="note">Page order. Use spaces, or type 1121 when every page number is a single digit.</p><input id="seq-input" type="text" aria-label="Page order"><div class="type-row" style="margin-top:8px"><button type="button" data-act="apply-seq">Apply order</button><button type="button" data-act="transpose" data-delta="-1">Page down</button><button type="button" data-act="transpose" data-delta="1">Page up</button></div><p class="note">Space plays and stops. Arrow keys shift the key. Minus and plus nudge the tempo.</p>`;
+    body.innerHTML = `<p class="note">A practice band: drums, bass, and chords from the page in front of you. Refreshing the page starts over. Download JSON to keep a song.</p><div class="list"><button type="button" data-act="ask-new">New song</button><button type="button" data-act="export">Download JSON</button><button type="button" data-act="import">Import JSON</button></div><p class="note">Presets replace the chords on this page.</p><div class="list">${PRESETS.map((preset, index) => `<button type="button" data-act="preset" data-i="${index}">${preset.name}</button>`).join('')}</div><p class="note">Page order. Use spaces, or type 1121 when every page number is a single digit.</p><input id="seq-input" type="text" aria-label="Page order"><div class="type-row" style="margin-top:8px"><button type="button" data-act="apply-seq">Apply order</button><button type="button" data-act="transpose" data-delta="-1">Page down</button><button type="button" data-act="transpose" data-delta="1">Page up</button></div><p class="note">Space plays and stops. Arrow keys shift the key. Minus and plus nudge the tempo.</p>`;
     $('seq-input').value = song.sequence.join(' ');
     return;
   }
@@ -2383,9 +2449,19 @@ function renderSheet() {
 }
 
 function handle(act, el) {
-  if (act === 'close') { closeSheet(); return; }
+  if (act === 'close') { closeSheet(); paint(); return; }
   if (act === 'play') { onPlay(); return; }
   if (act === 'top') { onTop(); return; }
+  if (act === 'volume') {
+    const open = $('mixer').hidden;
+    sheetState.kind = null;
+    sheetState.action = null;
+    $('sheet').hidden = true;
+    $('mixer').hidden = !open;
+    $('backdrop').hidden = !open;
+    paint();
+    return;
+  }
   if (act === 'mute') { toggleMute(); return; }
   if (act === 'tune') { toggleTune(); return; }
   if (act === 'mix-reset') { resetMix(); return; }
@@ -2510,7 +2586,13 @@ function boot() {
   checkStyles();
   startFontLoad();
   buildPiano();
-  loadSong();
+  /* Refresh starts from the default session. A song is kept only as a JSON file. */
+  try { localStorage.removeItem(STORE); } catch (err) { /* ignore */ }
+  song = defaultSong();
+  viewIndex = 0;
+  selected = null;
+  undo = [];
+  redo = [];
   try { if (localStorage.getItem(HINT) === '1') $('hint').hidden = true; } catch (err) { /* ignore */ }
   renderDynamic();
   paint();
